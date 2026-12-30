@@ -1,0 +1,15 @@
+# Windows and build artifacts
+.vs/
+bin/
+obj/
+*.exe
+*.pdb
+*.user
+*.zip
+Thumbs.db
+
+# Local preference tests and rendered previews
+pref-test/
+*.png
+!preview.png
+!details.png
