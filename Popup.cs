@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -223,6 +224,35 @@ namespace Orbit
             var sys=FooterButton("打开蓝牙设置",BluetoothSettings);
             sys.HorizontalAlignment=HorizontalAlignment.Right;sys.Margin=M(0,7,0,0);host.Children.Add(sys);
         }
+        void ShowStartupState(CheckBox toggle)
+        {
+            string hint="登录 Windows 后自动显示电量球";
+            if(loginError)hint="设置失败，请检查启动文件夹权限";
+            else if(loginState==LoginState.Conflict)hint="启动文件夹中已有同名快捷方式";
+            else if(loginState==LoginState.Unavailable)hint="无法读取启动项，请重新打开设置";
+            else if(loginState==LoginState.OtherCopy)hint="开启后将改用当前位置的电量球";
+            bool enabled=loginState==LoginState.On;
+            toggle.IsChecked=enabled;
+            toggle.IsEnabled=loginState!=LoginState.Conflict && loginState!=LoginState.Unavailable;
+            toggle.Content=Titles("开机自启",hint,loginError || !toggle.IsEnabled?"Warm":"Muted");
+            toggle.ToolTip=hint;
+            AutomationProperties.SetHelpText(toggle,hint);
+        }
+        CheckBox StartupSwitch()
+        {
+            var toggle=new CheckBox { Style=(Style)Application.Current.Resources["LoginSwitch"], Margin=M(0,10,0,0) };
+            AutomationProperties.SetName(toggle,"开机自启");
+            ShowStartupState(toggle);
+            toggle.Click+=(s,e)=>
+            {
+                loginError=false;
+                try { login.Set(toggle.IsChecked==true); }
+                catch(Exception ex) { Debug.WriteLine(ex);loginError=true; }
+                loginState=login.Read();
+                ShowStartupState(toggle);
+            };
+            return toggle;
+        }
         void SettingsPage(StackPanel host)
         {
             var body=new StackPanel();
@@ -234,7 +264,10 @@ namespace Orbit
                 var b=ButtonOf(Text(caption,12,chosen?"Ink":"White",chosen),()=>Size(k),caption,chosen?"Active":"LightPanel",32);
                 b.Width=80;if(i>0)b.Margin=M(7);sizes.Children.Add(b);
             }
-            sizes.Margin=M(0,10,0,0);body.Children.Add(sizes);host.Children.Add(Card(body));
+            sizes.Margin=M(0,10,0,0);body.Children.Add(sizes);
+            body.Children.Add(new Border {Height=1,Background=B("Rail"),Margin=M(0,14,0,0)});
+            body.Children.Add(StartupSwitch());
+            host.Children.Add(Card(body));
             var desc=Text("拖动任一圆球可移动整排，位置自动保存。\n用链条按钮断开或重连所选音频设备。",12,"Muted");
             desc.LineHeight=21;desc.Margin=M(4,2,0,11);host.Children.Add(desc);
             var dev=FooterButton("全部设备",()=>Open(All));

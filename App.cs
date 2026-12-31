@@ -27,6 +27,9 @@ namespace Orbit
         bool extraReading,readAgain;
         Snapshot state=new Snapshot();
         Preferences prefs=new Preferences();
+        LoginStartup login;
+        LoginState loginState;
+        bool loginError;
         int page, revision;
         bool scanning, manualScan, pending, switching, switchingOn, closing, moving, dragging, ready;
         DateTime nextClick=DateTime.MinValue;
@@ -36,12 +39,17 @@ namespace Orbit
         const int Home=0,All=1,Settings=2;
 
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
             bool created;
             using (var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\OrbitBattery_Show_v1",out created))
             {
-                if(!created) { signal.Set(); return; }
+                if(!created)
+                {
+                    // An automatic launch must not open a panel over a running instance.
+                    if(!args.Contains(LoginStartup.Argument,StringComparer.OrdinalIgnoreCase))signal.Set();
+                    return;
+                }
                 var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
                 app.Resources=(ResourceDictionary)Resource("Theme.xaml");
                 var widget=new Widget();
@@ -183,6 +191,12 @@ namespace Orbit
         }
         void Open(int where)
         {
+            if(where==Settings)
+            {
+                if(login==null)login=LoginStartup.CurrentUser();
+                loginState=login.Read();
+                loginError=false;
+            }
             page=where; Panel();
             detail.UpdateLayout();
             AlignDetail();

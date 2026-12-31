@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Media.Imaging;
 using System.Linq;
 namespace Orbit
@@ -93,6 +94,56 @@ namespace Orbit
                 throw new Exception("Offline ear readings retained");
             Console.WriteLine("Dual, per-ear colors, left-only, right-only, combined, offline and size checks OK");
         }
+        static void CheckStartup(Widget w, string testPath)
+        {
+            // Never use the real Startup folder, even with the live device preview.
+            string dir=Path.Combine(testPath,"登录 测试 "+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string target=Path.Combine(dir,"我的 电量球.exe");
+            string shortcut=Path.Combine(dir,"OrbitBattery.lnk");
+            var startup=new LoginStartup(dir,target);
+            try
+            {
+                File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location,target);
+                w.login=startup;
+                w.loginState=startup.Read();
+                w.page=Settings;w.Panel();Save(w.detail,"settings-off");
+                if(startup.Read()!=LoginState.Off || File.Exists(shortcut))throw new Exception("Unexpected auto-enable");
+                var toggle=w.StartupSwitch();
+                if(AutomationProperties.GetName(toggle)!="开机自启" || toggle.IsChecked!=false)
+                    throw new Exception("Initial toggle state");
+                Action<bool> change=value=>
+                {
+                    toggle.IsChecked=value;
+                    toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                    if(toggle.IsChecked!=value || w.loginError || File.Exists(shortcut)!=value ||
+                       new LoginStartup(dir,target).Read()!=(value?LoginState.On:LoginState.Off))
+                        throw new Exception("Login switch did not persist");
+                };
+                change(true);startup.Set(true);
+                w.Panel();Save(w.detail,"settings");
+                if(Directory.GetFiles(dir,"*.lnk").Length!=1)throw new Exception("Duplicate shortcut");
+                var moved=new LoginStartup(dir,System.Reflection.Assembly.GetExecutingAssembly().Location);
+                if(moved.Read()!=LoginState.OtherCopy)throw new Exception("Wrong target accepted");
+                moved.Set(true);
+                if(startup.Read()!=LoginState.OtherCopy)throw new Exception("Relocation failed");
+                startup.Set(true);change(false);startup.Set(false);
+                File.WriteAllText(shortcut,"unrelated");
+                foreach(bool value in new[]{true,false})
+                {
+                    try {startup.Set(value);throw new Exception("Unrelated entry accepted");}
+                    catch(IOException) {}
+                    if(File.ReadAllText(shortcut)!="unrelated")throw new Exception("Other entry altered");
+                }
+                Console.WriteLine("Login shortcut and switch: on/off, repeat, Unicode, moved target and conflict OK");
+            }
+            finally
+            {
+                File.Delete(shortcut);
+                File.Delete(target);
+                Directory.Delete(dir);
+            }
+        }
         public static void Preview(Application app, bool live)
         {
             var testPath=Path.Combine(Environment.CurrentDirectory,"pref-test");
@@ -133,7 +184,7 @@ namespace Orbit
             if(view.ball.Left+view.ball.Width!=rightEdge)throw new Exception("Initial anchor moved");
             view.Panel();Save(view.detail,"panel");
             view.page=All;view.Panel();Save(view.detail,"all");
-            view.page=Settings;view.Panel();Save(view.detail,"settings");
+            CheckStartup(view,testPath);
             if(view.state.Target!=null)
             {
                 view.state.Target.Connected=false;view.Paint();Save(view.ball,"offline");

@@ -19,6 +19,6 @@ try {
     if ($Preview) { $opt += @('/target:exe','/main:Orbit.TestView','Preview.cs') }
     else { $opt += @('/target:winexe') }
     if ($metadata) { $opt += @('WatchEvents.cs') }
-    & "$fx\csc.exe" @opt App.cs Face.cs Popup.cs Model.cs Devices.cs FreeClip.cs Control.cs AudioLink.cs MousePower.cs Extras.cs
+    & "$fx\csc.exe" @opt App.cs Face.cs Popup.cs LoginStartup.cs Model.cs Devices.cs FreeClip.cs Control.cs AudioLink.cs MousePower.cs Extras.cs
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 } finally { Pop-Location }
